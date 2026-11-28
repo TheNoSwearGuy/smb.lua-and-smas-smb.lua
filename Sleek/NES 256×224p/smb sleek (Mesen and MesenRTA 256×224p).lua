@@ -101,7 +101,6 @@ local ram_CurrentRule           = 0x7DF --Kaname RAM address
 local framerule       = 0
 local sock            = 0
 local xstring         = 0
-local xstringactual   = 0
 local ypos            = 0
 BowserFrame           = false
 DontDisplaySock       = false
@@ -109,6 +108,9 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+PrevFXPagePX          = 0
+PrevFXPX              = 0
+PrevFXSubPX           = 0
 PreviousA_B_Buttons   = 0
 RemainderDisplay      = -1
 RemainderDisplay2     = -1
@@ -129,18 +131,13 @@ function drawString(x, y, text, text_colour, text_back_colour)
 	emu.drawString(x, y, text, text_colour, text_back_colour)
 end
 
-function detect_kaname()
+function detect_kaname() --Detect Kaname 3.9/Kaname 3.10
 	if emu.read(0xFF21, emu.memType.cpu) == 0x4C and emu.read(0xFF23, emu.memType.cpu) == 0x84
-	and emu.read(0xFF24, emu.memType.cpu) == 0x4C and emu.read(0xFF26, emu.memType.cpu) == 0x80 --Detect Kaname 3.9
-	or emu.read(0xFF0B, emu.memType.cpu) == 0x4C and emu.read(0xFF0D, emu.memType.cpu) == 0x84
-	and emu.read(0xFF0E, emu.memType.cpu) == 0x4C and emu.read(0xFF10, emu.memType.cpu) == 0x80 then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+	and emu.read(0xFF24, emu.memType.cpu) == 0x4C and emu.read(0xFF26, emu.memType.cpu) == 0x80 then
 		if emu.read(0xFF22, emu.memType.cpu) == 0xE4 and emu.read(0xFF25, emu.memType.cpu) == 0x64
-		or emu.read(0xFF22, emu.memType.cpu) == 0xC8 and emu.read(0xFF25, emu.memType.cpu) == 0xAE --Detect Kaname 3.9
-		or emu.read(0xFF0C, emu.memType.cpu) == 0xE1 and emu.read(0xFF0F, emu.memType.cpu) == 0x61
-		or emu.read(0xFF0C, emu.memType.cpu) == 0xC5 and emu.read(0xFF0F, emu.memType.cpu) == 0xAB then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+		or emu.read(0xFF22, emu.memType.cpu) == 0xC8 and emu.read(0xFF25, emu.memType.cpu) == 0xAE then
 			Kaname = "NTSC"
-		elseif emu.read(0xFF22, emu.memType.cpu) == 0xE4 and emu.read(0xFF25, emu.memType.cpu) == 0x72 --Detect Kaname 3.9
-		or emu.read(0xFF0C, emu.memType.cpu) == 0xE1 and emu.read(0xFF0F, emu.memType.cpu) == 0x6F then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+		elseif emu.read(0xFF22, emu.memType.cpu) == 0xE4 and emu.read(0xFF25, emu.memType.cpu) == 0x72 then
 			Kaname = "PAL"
 		else
 			Kaname = false
@@ -195,17 +192,17 @@ function display_practice_information() --Code to display practice information
 			x = 40
 		end
 	end
-	local xstringvalue = (((emu.read(ram_SprObject_PageLoc, emu.memType.cpu) << 12)
-		+ (emu.read(ram_SprObject_X_Position, emu.memType.cpu) << 4)
-		+ (emu.read(ram_SprObject_X_MoveForce, emu.memType.cpu) >> 4)) % x) >> 3
+	local xstringvalue = (((PrevFXPagePX << 12)
+		+ (PrevFXPX << 4)
+		+ (PrevFXSubPX >> 4)) % x) >> 3
+	PrevFXPagePX = emu.read(ram_SprObject_PageLoc, emu.memType.cpu)
+	PrevFXPX = emu.read(ram_SprObject_X_Position, emu.memType.cpu)
+	PrevFXSubPX = emu.read(ram_SprObject_X_MoveForce, emu.memType.cpu)
 	local sockvalue = (emu.read(ram_SprObject_X_Position, emu.memType.cpu) << 8)
 		+ emu.read(ram_SprObject_X_MoveForce, emu.memType.cpu)
 		+ ((0xFF - emu.read(ram_SprObject_Y_Position, emu.memType.cpu) >> 2) * 0x280)
-	if emu.read(ram_IntervalTimerControl, emu.memType.cpu) & 3 == 3 then
-		xstringactual = xstringvalue
-	end
 	if emu.read(ram_IntervalTimerControl, emu.memType.cpu) & 3 == 2 then
-		xstring = xstringactual
+		xstring = xstringvalue
 		sock = sockvalue & 0xFFF
 		ypos = emu.read(ram_SprObject_Y_Position, emu.memType.cpu) & 3
 		DontDisplaySock = false
