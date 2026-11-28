@@ -88,7 +88,6 @@ local wram_Sample7SoundQueue     = 0x1603
 --Practice information variables:
 local sock            = 0
 local xstring         = 0
-local xstringactual   = 0
 local ypos            = 0
 BackwardsPole         = false
 BowserFrame           = false
@@ -97,6 +96,9 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+PrevFXPagePX          = 0
+PrevFXPX              = 0
+PrevFXSubPX           = 0
 PreviousA_B_Buttons   = 0
 RemainderDisplay      = -1
 RemainderDisplay2     = -1
@@ -117,17 +119,17 @@ function display_practice_information() --Code to display practice information
 			x = 40
 		end
 	end
-	local xstringvalue = (((memory.readbyte(wram_SprObject_PageLoc) << 12)
-		+ (memory.readbyte(wram_SprObject_X_Position) << 4)
-		+ (memory.readbyte(wram_SprObject_X_MoveForce) >> 4)) % x) >> 3
+	local xstringvalue = (((PrevFXPagePX << 12)
+		+ (PrevFXPX << 4)
+		+ (PrevFXSubPX >> 4)) % x) >> 3
+	PrevFXPagePX = memory.readbyte(wram_SprObject_PageLoc)
+	PrevFXPX = memory.readbyte(wram_SprObject_X_Position)
+	PrevFXSubPX = memory.readbyte(wram_SprObject_X_MoveForce)
 	local sockvalue = (memory.readbyte(wram_SprObject_X_Position) << 8)
 		+ memory.readbyte(wram_SprObject_X_MoveForce)
 		+ ((0xFF - memory.readbyte(wram_SprObject_Y_Position) >> 2) * 0x280)
-	if memory.readbyte(wram_IntervalTimerControl) & 3 == 3 then
-		xstringactual = xstringvalue
-	end
 	if memory.readbyte(wram_IntervalTimerControl) & 3 == 2 then
-		xstring = xstringactual
+		xstring = xstringvalue
 		sock = sockvalue & 0xFFF
 		ypos = memory.readbyte(wram_SprObject_Y_Position) & 3
 		DontDisplaySock = false

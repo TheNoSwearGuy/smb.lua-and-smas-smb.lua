@@ -94,7 +94,6 @@ local ram_CurrentRule           = 0x7DF --Kaname RAM address
 local framerule       = 0
 local sock            = 0
 local xstring         = 0
-local xstringactual   = 0
 local ypos            = 0
 BowserFrame           = false
 DontDisplaySock       = false
@@ -102,6 +101,9 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+PrevFXPagePX          = 0
+PrevFXPX              = 0
+PrevFXSubPX           = 0
 PreviousA_B_Buttons   = 0
 RemainderDisplay      = -1
 RemainderDisplay2     = -1
@@ -111,18 +113,13 @@ Rule                  = 0
 ScreenEnterDisplay    = 0
 WZ_or_Title_Remainder = false
 
-function detect_kaname()
+function detect_kaname() --Detect Kaname 3.9/Kaname 3.10
 	if memory.readbyte(0xFF21) == 0x4C and memory.readbyte(0xFF23) == 0x84
-	and memory.readbyte(0xFF24) == 0x4C and memory.readbyte(0xFF26) == 0x80 --Detect Kaname 3.9
-	or memory.readbyte(0xFF0B) == 0x4C and memory.readbyte(0xFF0D) == 0x84
-	and memory.readbyte(0xFF0E) == 0x4C and memory.readbyte(0xFF10) == 0x80 then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+	and memory.readbyte(0xFF24) == 0x4C and memory.readbyte(0xFF26) == 0x80 then
 		if memory.readbyte(0xFF22) == 0xE4 and memory.readbyte(0xFF25) == 0x64
-		or memory.readbyte(0xFF22) == 0xC8 and memory.readbyte(0xFF25) == 0xAE --Detect Kaname 3.9
-		or memory.readbyte(0xFF0C) == 0xE1 and memory.readbyte(0xFF0F) == 0x61
-		or memory.readbyte(0xFF0C) == 0xC5 and memory.readbyte(0xFF0F) == 0xAB then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+		or memory.readbyte(0xFF22) == 0xC8 and memory.readbyte(0xFF25) == 0xAE then
 			Kaname = "NTSC"
-		elseif memory.readbyte(0xFF22) == 0xE4 and memory.readbyte(0xFF25) == 0x72 --Detect Kaname 3.9
-		or memory.readbyte(0xFF0C) == 0xE1 and memory.readbyte(0xFF0F) == 0x6F then --Detect Kaname 3.8/Kaname 3.7/Kaname 3.6
+		elseif memory.readbyte(0xFF22) == 0xE4 and memory.readbyte(0xFF25) == 0x72 then
 			Kaname = "PAL"
 		else
 			Kaname = false
@@ -177,17 +174,17 @@ function display_practice_information() --Code to display practice information
 			x = 40
 		end
 	end
-	local xstringvalue = bit.rshift((bit.lshift(memory.readbyte(ram_SprObject_PageLoc), 12)
-		+ bit.lshift(memory.readbyte(ram_SprObject_X_Position), 4)
-		+ bit.rshift(memory.readbyte(ram_SprObject_X_MoveForce), 4)) % x, 3)
+	local xstringvalue = bit.rshift((bit.lshift(PrevFXPagePX, 12)
+		+ bit.lshift(PrevFXPX, 4)
+		+ bit.rshift(PrevFXSubPX, 4)) % x, 3)
+	PrevFXPagePX = memory.readbyte(ram_SprObject_PageLoc)
+	PrevFXPX = memory.readbyte(ram_SprObject_X_Position)
+	PrevFXSubPX = memory.readbyte(ram_SprObject_X_MoveForce)
 	local sockvalue = bit.lshift(memory.readbyte(ram_SprObject_X_Position), 8)
 		+ memory.readbyte(ram_SprObject_X_MoveForce)
 		+ (bit.rshift(0xFF - memory.readbyte(ram_SprObject_Y_Position), 2) * 0x280)
-	if AND(memory.readbyte(ram_IntervalTimerControl), 3) == 3 then
-		xstringactual = xstringvalue
-	end
 	if AND(memory.readbyte(ram_IntervalTimerControl), 3) == 2 then
-		xstring = xstringactual
+		xstring = xstringvalue
 		sock = AND(sockvalue, 0xFFF)
 		ypos = AND(memory.readbyte(ram_SprObject_Y_Position), 3)
 		DontDisplaySock = false
