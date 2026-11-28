@@ -1,4 +1,8 @@
 # Changelog
+## 2026-11-28
+- Removed support for detecting Kaname 3.8, Kaname 3.7, and Kaname 3.6 for the NES scripts (only Kaname 3.9 and Kaname 3.10 are supported and detected)
+- Fixed a bug with the subpixel string
+
 ## 2026-09-15
 - Fixed the subpixel string to be compatible for both NTSC and PAL
 - Added "Bowser HP" (only displayed when a Bowser has been loaded)
