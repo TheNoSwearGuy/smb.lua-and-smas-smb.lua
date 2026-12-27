@@ -1,4 +1,10 @@
 # Changelog
+## 2026-12-27
+- Bugfixed the frame counter code
+- Modified the "Bowser HP" code to only display when a Bowser is alive
+- Optimized the code for displaying the X and Y speeds for the BizHawk sleek scripts
+- Minor changes, optimizations, and fixes
+
 ## 2026-11-28
 - Removed support for detecting Kaname 3.8, Kaname 3.7, and Kaname 3.6 for the NES scripts (only Kaname 3.9 and Kaname 3.10 are supported and detected)
 - Fixed a bug with the subpixel string
