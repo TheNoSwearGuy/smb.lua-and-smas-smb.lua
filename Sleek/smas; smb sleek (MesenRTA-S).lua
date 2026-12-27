@@ -1,5 +1,5 @@
 ﻿--Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the X subpixel string
---Note: the "BP?" ("Backwards Pole?") feature for SMAS: SMB1 isn't 100% accurate, but it's 98.8% accurate. For SMAS: SMB2J, it's 100% accurate.
+--Note: The "BP?" ("Backwards Pole?") feature for SMAS: SMB1 isn't 100% accurate, but it's 99% accurate. For SMAS: SMB2J, it's 100% accurate.
 
 --Before running the script, you MUST set this variable to the region you're playing on — NTSC or PAL — in order
 --for the timer to use the right framerate and for the subpixel string to be accurate. If you set this variable
@@ -94,6 +94,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -116,6 +117,13 @@ function drawString(x, y, text, text_colour, text_back_colour)
 end
 
 function display_practice_information() --Code to display practice information
+	if emu.read(wram_ScreenRoutineTask, emu.memType.cpu) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
+		ScreenEnterDisplay = string.sub(chars, emu.read(wram_IntervalTimerControl, emu.memType.cpu) + 1, emu.read(wram_IntervalTimerControl, emu.memType.cpu) + 1)
+	end
+	drawString(33, 0, string.format("-%s", ScreenEnterDisplay), text_colour, text_back_colour)
+	
 	if emu.read(wram_Player_X_Speed, emu.memType.cpu) < 0x19 or emu.read(wram_Player_X_Speed, emu.memType.cpu) > 0xE7 then
 		if region == "PAL" then
 			x = 28
@@ -156,13 +164,6 @@ function display_practice_information() --Code to display practice information
 		emu.drawString(0, 8, string.format("S:%d%03X-%d", xstring, sock, ypos), text_colour, text_back_colour)
 	end
 	
-	if emu.read(wram_ScreenRoutineTask, emu.memType.cpu) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
-		ScreenEnterDisplay = string.sub(chars, emu.read(wram_IntervalTimerControl, emu.memType.cpu) + 1, emu.read(wram_IntervalTimerControl, emu.memType.cpu) + 1)
-	end
-	drawString(33, 0, string.format("-%s", ScreenEnterDisplay), text_colour, text_back_colour)
-	
 	for i = 0, 8, 1 do
 		if emu.read(wram_Enemy_Flag + i, emu.memType.cpu, 1) > 0 and emu.read(wram_Enemy_ID + i, emu.memType.cpu) == 0x2D
 		and emu.read(wram_SprObject_X_Position + i + 1, emu.memType.cpu) == emu.read(wram_BowserOrigXPos, emu.memType.cpu) then
@@ -183,18 +184,20 @@ function display_practice_information() --Code to display practice information
 	or (emu.read(wram_Player_State, emu.memType.cpu) == 3 and (emu.read(wram_GameEngineSubroutine, emu.memType.cpu) == 4
 	or emu.read(wram_GameEngineSubroutine, emu.memType.cpu) == 5 and emu.read(wram_SprObject_Y_Position, emu.memType.cpu) >= 0xA2))
 	or emu.read(wram_StarFlagTaskControl, emu.memType.cpu) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = emu.read(wram_FrameCounter, emu.memType.cpu)
 			Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 8, 1 do
 			if emu.read(wram_Enemy_Flag + i, emu.memType.cpu, 1) > 0 and emu.read(wram_Enemy_ID + i, emu.memType.cpu) == 0x2D
 			and emu.read(wram_SprObject_X_Position + i + 1, emu.memType.cpu) ~= emu.read(wram_BowserOrigXPos, emu.memType.cpu)
 			and emu.read(wram_FrameCounter, emu.memType.cpu) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = emu.read(wram_FrameCounter, emu.memType.cpu)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = emu.read(wram_FrameCounter, emu.memType.cpu)
 					Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
 				end
 				BowserFrame = false
@@ -202,28 +205,26 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if emu.read(wram_GameEngineSubroutine, emu.memType.cpu) == 8 and emu.read(wram_Player_State, emu.memType.cpu) ~= 3
 	and emu.read(wram_JumpspringAnimCtrl, emu.memType.cpu) == 0
 	and emu.read(wram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = emu.read(wram_FrameCounter, emu.memType.cpu)
-			Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if emu.read(wram_JumpspringAnimCtrl, emu.memType.cpu) - 1 >= 1
-	and emu.read(wram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = emu.read(wram_FrameCounter, emu.memType.cpu)
 			Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
 		end
 	else
 		FrameDisplay3 = -1
+	end
+	if emu.read(wram_JumpspringAnimCtrl, emu.memType.cpu) - 1 >= 1
+	and emu.read(wram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = emu.read(wram_FrameCounter, emu.memType.cpu)
+			Frame = emu.read(wram_FrameCounter, emu.memType.cpu)
+		end
+	else
+		FrameDisplay4 = -1
 	end
 	PreviousA_B_Buttons = emu.read(wram_A_B_Buttons, emu.memType.cpu)
 	emu.drawString(0, 16, string.format(" :%03d", Frame), text_colour, text_back_colour)
@@ -301,7 +302,7 @@ function display_practice_information() --Code to display practice information
 			--Backwards pole if difference >= 128 (0x80)
 			BackwardsPole = diff >= 0x80
 		end
-	elseif emu.read(0x7FFF00, emu.memType.cpu) == 4 then --If playing SMAS: SMB2J
+	else --Playing SMAS: SMB2J
 		BackwardsPole = emu.read(wram_PlayerFacingDir, emu.memType.cpu) == 2
 	end
 	
@@ -477,14 +478,7 @@ function display_information()
 		drawString(230, 0, string.format("FR:%d", emu.read(wram_IntervalTimerControl, emu.memType.cpu)), text_colour, text_back_colour)
 	end
 	
-	local DisplayBowserHP = false
-	for i = 0, 4, 1 do
-		if emu.read(wram_Enemy_ID + i, emu.memType.cpu) == 0x2D then
-			DisplayBowserHP = true
-			break
-		end
-	end
-	if DisplayBowserHP then --Only display Bowser HP when a Bowser has been loaded
+	if emu.read(wram_BowserHitPoints, emu.memType.cpu, 1) > 0 then --Only display Bowser HP when a Bowser is alive
 		drawString(236, 16, string.format("HP:%d", emu.read(wram_BowserHitPoints, emu.memType.cpu)), text_colour, text_back_colour)
 	end
 	
@@ -496,12 +490,12 @@ function display_information()
 	--How this essentially works:
 	--• If X Speed is positive, display the normal X SubSpeed value. Otherwise, display the two's complement of the X SubSpeed value.
 	--• If Y Speed is positive, display the normal Y SubSpeed value. Otherwise, display the two's complement of the Y SubSpeed value.
-	if emu.read(wram_Player_X_Speed, emu.memType.cpu, 1) > -1 then
+	if emu.read(wram_Player_X_Speed, emu.memType.cpu, 1) >= 0 then
 		drawString(133, 0, string.format("XS:%d.%02X", emu.read(wram_Player_X_Speed, emu.memType.cpu), emu.read(wram_Player_X_MoveForce, emu.memType.cpu)), text_colour, text_back_colour)
 	else
 		drawString(133, 0, string.format("XS:%d.%02X", emu.read(wram_Player_X_Speed, emu.memType.cpu, 1), (256 - emu.read(wram_Player_X_MoveForce, emu.memType.cpu)) & 0xFF), text_colour, text_back_colour)
 	end
-	if emu.read(wram_Player_Y_Speed, emu.memType.cpu, 1) > -1 then
+	if emu.read(wram_Player_Y_Speed, emu.memType.cpu, 1) >= 0 then
 		drawString(133, 8, string.format("YS:%d.%02X", emu.read(wram_Player_Y_Speed, emu.memType.cpu), emu.read(wram_Player_Y_MoveForce, emu.memType.cpu)), text_colour, text_back_colour)
 	else
 		drawString(133, 8, string.format("YS:%d.%02X", emu.read(wram_Player_Y_Speed, emu.memType.cpu, 1), (256 - emu.read(wram_Player_Y_MoveForce, emu.memType.cpu)) & 0xFF), text_colour, text_back_colour)
