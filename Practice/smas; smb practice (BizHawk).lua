@@ -1,5 +1,5 @@
 --Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the X subpixel string
---Note: the "Backwards Pole?" feature for SMAS: SMB1 isn't 100% accurate, but it's 98.8% accurate. For SMAS: SMB2J, it's 100% accurate.
+--Note: The "Backwards Pole?" feature for SMAS: SMB1 isn't 100% accurate, but it's 99% accurate. For SMAS: SMB2J, it's 100% accurate.
 
 --Before running the script, you MUST set this variable to the region you're playing on — NTSC or PAL — in order for the subpixel string
 --to be accurate. If you set this variable to a non-valid value, this will make the subpixel string default to you not playing on PAL.
@@ -54,6 +54,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -64,6 +65,13 @@ ScreenEnterDisplay    = 0
 WZ_or_Title_Remainder = false
 
 function display_practice_information() --Code to display practice information
+	if memory.readbyte(wram_ScreenRoutineTask) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = memory.readbyte(wram_FrameCounter)
+		ScreenEnterDisplay = string.sub(chars, memory.readbyte(wram_IntervalTimerControl) + 1, memory.readbyte(wram_IntervalTimerControl) + 1)
+	end
+	gui.pixelText(36, 0, string.format("-%s", ScreenEnterDisplay), text_colour, text_back_colour, "fceux")
+	
 	if memory.readbyte(wram_Player_X_Speed) < 0x19 or memory.readbyte(wram_Player_X_Speed) > 0xE7 then
 		if region == "PAL" then
 			x = 28
@@ -103,13 +111,6 @@ function display_practice_information() --Code to display practice information
 		gui.pixelText(0, 8, string.format("S:%d%03X-%d", xstring, sock, ypos), text_colour, text_back_colour, "fceux")
 	end
 	
-	if memory.readbyte(wram_ScreenRoutineTask) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = memory.readbyte(wram_FrameCounter)
-		ScreenEnterDisplay = string.sub(chars, memory.readbyte(wram_IntervalTimerControl) + 1, memory.readbyte(wram_IntervalTimerControl) + 1)
-	end
-	gui.pixelText(36, 0, string.format("-%s", ScreenEnterDisplay), text_colour, text_back_colour, "fceux")
-	
 	for i = 0, 8, 1 do
 		if memory.read_s8(wram_Enemy_Flag + i) > 0 and memory.readbyte(wram_Enemy_ID + i) == 0x2D
 		and memory.readbyte(wram_SprObject_X_Position + i + 1) == memory.readbyte(wram_BowserOrigXPos) then
@@ -130,18 +131,20 @@ function display_practice_information() --Code to display practice information
 	or (memory.readbyte(wram_Player_State) == 3 and (memory.readbyte(wram_GameEngineSubroutine) == 4
 	or memory.readbyte(wram_GameEngineSubroutine) == 5 and memory.readbyte(wram_SprObject_Y_Position) >= 0xA2))
 	or memory.readbyte(wram_StarFlagTaskControl) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = memory.readbyte(wram_FrameCounter)
 			Frame = memory.readbyte(wram_FrameCounter)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 8, 1 do
 			if memory.read_s8(wram_Enemy_Flag + i) > 0 and memory.readbyte(wram_Enemy_ID + i) == 0x2D
 			and memory.readbyte(wram_SprObject_X_Position + i + 1) ~= memory.readbyte(wram_BowserOrigXPos)
 			and memory.readbyte(wram_FrameCounter) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = memory.readbyte(wram_FrameCounter)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = memory.readbyte(wram_FrameCounter)
 					Frame = memory.readbyte(wram_FrameCounter)
 				end
 				BowserFrame = false
@@ -149,28 +152,26 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if memory.readbyte(wram_GameEngineSubroutine) == 8 and memory.readbyte(wram_Player_State) ~= 3
 	and memory.readbyte(wram_JumpspringAnimCtrl) == 0
 	and memory.readbyte(wram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = memory.readbyte(wram_FrameCounter)
-			Frame = memory.readbyte(wram_FrameCounter)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if memory.readbyte(wram_JumpspringAnimCtrl) - 1 >= 1
-	and memory.readbyte(wram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = memory.readbyte(wram_FrameCounter)
 			Frame = memory.readbyte(wram_FrameCounter)
 		end
 	else
 		FrameDisplay3 = -1
+	end
+	if memory.readbyte(wram_JumpspringAnimCtrl) - 1 >= 1
+	and memory.readbyte(wram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = memory.readbyte(wram_FrameCounter)
+			Frame = memory.readbyte(wram_FrameCounter)
+		end
+	else
+		FrameDisplay4 = -1
 	end
 	PreviousA_B_Buttons = memory.readbyte(wram_A_B_Buttons)
 	gui.pixelText(0, 16, string.format(" :%03d", Frame), text_colour, text_back_colour, "fceux")
@@ -250,7 +251,7 @@ function display_practice_information() --Code to display practice information
 			--Backwards pole if difference >= 128 (0x80)
 			BackwardsPole = diff >= 0x80
 		end
-	elseif memory.readbyte(0x7FFF00) == 4 then --If playing SMAS: SMB2J
+	else --Playing SMAS: SMB2J
 		BackwardsPole = memory.readbyte(wram_PlayerFacingDir) == 2
 	end
 	

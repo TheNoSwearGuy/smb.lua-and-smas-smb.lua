@@ -1,6 +1,6 @@
 ﻿--Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the
 --X subpixel string, and thank you to @silverslither for helping me with the framerule counter
---Note: unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
+--Note: Unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
 --• Start → Small → End
 --• Start → Small → Mushroom → End
 --• Start → Small → Mushroom → Fire → End
@@ -60,6 +60,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -109,12 +110,12 @@ function display_practice_information() --Code to display practice information
 			x = 21
 		end
 		
-		if emu.read(ram_PlayerStatus, emu.memType.cpu) == 0 then
-			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
+		if emu.read(ram_PlayerStatus, emu.memType.cpu) == 2 then
+			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
 		elseif emu.read(ram_PlayerStatus, emu.memType.cpu) == 1 then
 			framerule = math.floor((framecount_minus_lagcount - 60) / x + 1) % 10000
 		else
-			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
+			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
 		end
 	else
 		framerule = emu.read(ram_CurrentRule, emu.memType.cpu) * 1000
@@ -177,7 +178,6 @@ function display_practice_information() --Code to display practice information
 	end
 	if (emu.read(ram_OperMode, emu.memType.cpu) == 0 and emu.read(ram_FrameCounter, emu.memType.cpu) & 1 == 0)
 	or emu.read(ram_GameEngineSubroutine, emu.memType.cpu) == 7 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = emu.read(ram_FrameCounter, emu.memType.cpu)
 			Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
@@ -187,18 +187,20 @@ function display_practice_information() --Code to display practice information
 	or (emu.read(ram_Player_State, emu.memType.cpu) == 3 and (emu.read(ram_GameEngineSubroutine, emu.memType.cpu) == 4
 	or emu.read(ram_GameEngineSubroutine, emu.memType.cpu) == 5 and emu.read(ram_SprObject_Y_Position, emu.memType.cpu) >= 0xA2))
 	or emu.read(ram_StarFlagTaskControl, emu.memType.cpu) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = emu.read(ram_FrameCounter, emu.memType.cpu)
 			Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 4, 1 do
 			if emu.read(ram_Enemy_Flag + i, emu.memType.cpu, 1) > 0 and emu.read(ram_Enemy_ID + i, emu.memType.cpu) == 0x2D
 			and emu.read(ram_SprObject_X_Position + i + 1, emu.memType.cpu) ~= emu.read(ram_BowserOrigXPos, emu.memType.cpu)
 			and emu.read(ram_FrameCounter, emu.memType.cpu) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = emu.read(ram_FrameCounter, emu.memType.cpu)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = emu.read(ram_FrameCounter, emu.memType.cpu)
 					Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
 				end
 				BowserFrame = false
@@ -206,22 +208,11 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if emu.read(ram_GameEngineSubroutine, emu.memType.cpu) == 8 and emu.read(ram_Player_State, emu.memType.cpu) ~= 3
 	and emu.read(ram_JumpspringAnimCtrl, emu.memType.cpu) == 0
 	and emu.read(ram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = emu.read(ram_FrameCounter, emu.memType.cpu)
-			Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if emu.read(ram_JumpspringAnimCtrl, emu.memType.cpu) - 1 >= 1
-	and emu.read(ram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = emu.read(ram_FrameCounter, emu.memType.cpu)
 			Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
@@ -229,14 +220,32 @@ function display_practice_information() --Code to display practice information
 	else
 		FrameDisplay3 = -1
 	end
+	if emu.read(ram_JumpspringAnimCtrl, emu.memType.cpu) - 1 >= 1
+	and emu.read(ram_A_B_Buttons, emu.memType.cpu) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = emu.read(ram_FrameCounter, emu.memType.cpu)
+			Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
+		end
+	else
+		FrameDisplay4 = -1
+	end
 	PreviousA_B_Buttons = emu.read(ram_A_B_Buttons, emu.memType.cpu)
+	
+	if emu.read(ram_ScreenRoutineTask, emu.memType.cpu) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
+		Rule = framerule
+		ScreenEnterDisplay = string.sub(chars, emu.read(ram_IntervalTimerControl, emu.memType.cpu) + 1, emu.read(ram_IntervalTimerControl, emu.memType.cpu) + 1)
+	end
+	drawString(1, 9, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour)
+	
 	drawString(1, 25, string.format(" :%03d", Frame), text_colour, text_back_colour)
 	if emu.read(0xD, emu.memType.palette) == 7 then
-		drawString(1, 25, "F", 0x561D00, 0xFF000000)
+		emu.drawString(1, 25, "F", 0x561D00, 0xFF000000)
 	elseif emu.read(0xD, emu.memType.palette) == 0x17 then
-		drawString(1, 25, "F", 0x994E00, 0xFF000000)
+		emu.drawString(1, 25, "F", 0x994E00, 0xFF000000)
 	else
-		drawString(1, 25, "F", 0xEA9E22, 0xFF000000)
+		emu.drawString(1, 25, "F", 0xEA9E22, 0xFF000000)
 	end
 	
 	drawString(1, 33, string.format("A:%03d", emu.read(User_Var_A, emu.memType.cpu)), text_colour, text_back_colour)
@@ -280,14 +289,6 @@ function display_practice_information() --Code to display practice information
 	else
 		RemainderDisplay3 = -1
 	end
-	
-	if emu.read(ram_ScreenRoutineTask, emu.memType.cpu) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = emu.read(ram_FrameCounter, emu.memType.cpu)
-		Rule = framerule
-		ScreenEnterDisplay = string.sub(chars, emu.read(ram_IntervalTimerControl, emu.memType.cpu) + 1, emu.read(ram_IntervalTimerControl, emu.memType.cpu) + 1)
-	end
-	drawString(1, 9, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour)
 end
 
 emu.addEventCallback(display_practice_information, emu.eventType.endFrame)
