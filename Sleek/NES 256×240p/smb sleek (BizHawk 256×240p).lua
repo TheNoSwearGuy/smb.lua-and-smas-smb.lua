@@ -1,6 +1,6 @@
 --Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the
 --X subpixel string, and thank you to @silverslither for helping me with the framerule counter
---Note: unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
+--Note: Unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
 --• Start → Small → End
 --• Start → Small → Mushroom → End
 --• Start → Small → Mushroom → Fire → End
@@ -95,6 +95,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -141,12 +142,12 @@ function display_practice_information() --Code to display practice information
 			x = 21
 		end
 		
-		if memory.readbyte(ram_PlayerStatus) == 0 then
-			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
+		if memory.readbyte(ram_PlayerStatus) == 2 then
+			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
 		elseif memory.readbyte(ram_PlayerStatus) == 1 then
 			framerule = math.floor((framecount_minus_lagcount - 60) / x + 1) % 10000
 		else
-			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
+			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
 		end
 	else
 		framerule = memory.readbyte(ram_CurrentRule) * 1000
@@ -211,7 +212,6 @@ function display_practice_information() --Code to display practice information
 	end
 	if (memory.readbyte(ram_OperMode) == 0 and memory.readbyte(ram_FrameCounter) & 1 == 0)
 	or memory.readbyte(ram_GameEngineSubroutine) == 7 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
@@ -221,18 +221,20 @@ function display_practice_information() --Code to display practice information
 	or (memory.readbyte(ram_Player_State) == 3 and (memory.readbyte(ram_GameEngineSubroutine) == 4
 	or memory.readbyte(ram_GameEngineSubroutine) == 5 and memory.readbyte(ram_SprObject_Y_Position) >= 0xA2))
 	or memory.readbyte(ram_StarFlagTaskControl) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 4, 1 do
 			if memory.read_s8(ram_Enemy_Flag + i) > 0 and memory.readbyte(ram_Enemy_ID + i) == 0x2D
 			and memory.readbyte(ram_SprObject_X_Position + i + 1) ~= memory.readbyte(ram_BowserOrigXPos)
 			and memory.readbyte(ram_FrameCounter) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = memory.readbyte(ram_FrameCounter)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = memory.readbyte(ram_FrameCounter)
 					Frame = memory.readbyte(ram_FrameCounter)
 				end
 				BowserFrame = false
@@ -240,22 +242,11 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if memory.readbyte(ram_GameEngineSubroutine) == 8 and memory.readbyte(ram_Player_State) ~= 3
 	and memory.readbyte(ram_JumpspringAnimCtrl) == 0
 	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = memory.readbyte(ram_FrameCounter)
-			Frame = memory.readbyte(ram_FrameCounter)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if memory.readbyte(ram_JumpspringAnimCtrl) - 1 >= 1
-	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
@@ -263,7 +254,30 @@ function display_practice_information() --Code to display practice information
 	else
 		FrameDisplay3 = -1
 	end
+	if memory.readbyte(ram_JumpspringAnimCtrl) - 1 >= 1
+	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = memory.readbyte(ram_FrameCounter)
+			Frame = memory.readbyte(ram_FrameCounter)
+		end
+	else
+		FrameDisplay4 = -1
+	end
 	PreviousA_B_Buttons = memory.readbyte(ram_A_B_Buttons)
+	
+	if memory.readbyte(ram_ScreenRoutineTask) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = memory.readbyte(ram_FrameCounter)
+		Rule = framerule
+		ScreenEnterDisplay = string.sub(chars, memory.readbyte(ram_IntervalTimerControl) + 1, memory.readbyte(ram_IntervalTimerControl) + 1)
+	end
+	gui.drawBox(0, 0, 43, 7, text_back_colour, text_back_colour)
+	gui.pixelText(-1, -1, "R", text_colour, "clear", "fceux")
+	gui.pixelText(4, -1, ":", text_colour, "clear", "fceux")
+	gui.pixelText(8, -1, string.format("%04d", Rule), text_colour, "clear", "fceux")
+	gui.drawLine(33, 3, 36, 3, text_colour)
+	gui.pixelText(37, -1, ScreenEnterDisplay, text_colour, "clear", "fceux")
+	
 	gui.drawBox(0, 15, 26, 23, text_back_colour, text_back_colour)
 	memory.usememorydomain("PALRAM")
 	if memory.readbyte(0xD) == 7 then
@@ -327,19 +341,6 @@ function display_practice_information() --Code to display practice information
 	else
 		RemainderDisplay3 = -1
 	end
-	
-	if memory.readbyte(ram_ScreenRoutineTask) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = memory.readbyte(ram_FrameCounter)
-		Rule = framerule
-		ScreenEnterDisplay = string.sub(chars, memory.readbyte(ram_IntervalTimerControl) + 1, memory.readbyte(ram_IntervalTimerControl) + 1)
-	end
-	gui.drawBox(0, 0, 43, 7, text_back_colour, text_back_colour)
-	gui.pixelText(-1, -1, "R", text_colour, "clear", "fceux")
-	gui.pixelText(4, -1, ":", text_colour, "clear", "fceux")
-	gui.pixelText(8, -1, string.format("%04d", Rule), text_colour, "clear", "fceux")
-	gui.drawLine(33, 3, 36, 3, text_colour)
-	gui.pixelText(37, -1, ScreenEnterDisplay, text_colour, "clear", "fceux")
 end
 
 local function hitbox(x1, y1, x2, y2) --Function to draw the hitboxes
@@ -462,14 +463,7 @@ function display_information()
 		gui.pixelText(244, -1, string.format("%d", memory.readbyte(ram_IntervalTimerControl)), text_colour, "clear", "fceux")
 	end
 	
-	local DisplayBowserHP = false
-	for i = 0, 4, 1 do
-		if memory.readbyte(ram_Enemy_ID + i) == 0x2D then
-			DisplayBowserHP = true
-			break
-		end
-	end
-	if DisplayBowserHP then --Only display Bowser HP when a Bowser has been loaded
+	if memory.read_s8(ram_BowserHitPoints) > 0 then --Only display Bowser HP when a Bowser is alive
 		gui.drawBox(235, 15, 255, 23, text_back_colour, text_back_colour)
 		gui.pixelText(235, 15, "HP", text_colour, "clear", "fceux")
 		gui.pixelText(246, 15, ":", text_colour, "clear", "fceux")
@@ -494,55 +488,31 @@ function display_information()
 	--How this essentially works:
 	--• If X Speed is positive, display the normal X SubSpeed value. Otherwise, display the two's complement of the X SubSpeed value.
 	--• If Y Speed is positive, display the normal Y SubSpeed value. Otherwise, display the two's complement of the Y SubSpeed value.
-	if memory.read_s8(ram_Player_X_Speed) > -1 then
-		if memory.readbyte(ram_Player_X_Speed) < 10 then
-			gui.drawBox(132, 0, 168, 7, text_back_colour, text_back_colour)
-			gui.pixelText(152, -1, ".", text_colour, "clear", "fceux")
-			gui.pixelText(156, -1, string.format("%02X", memory.readbyte(ram_Player_X_MoveForce)), text_colour, "clear", "fceux")
-		else
-			gui.drawBox(132, 0, 174, 7, text_back_colour, text_back_colour)
-			gui.pixelText(158, -1, ".", text_colour, "clear", "fceux")
-			gui.pixelText(162, -1, string.format("%02X", memory.readbyte(ram_Player_X_MoveForce)), text_colour, "clear", "fceux")
-		end
+	if memory.read_s8(ram_Player_X_Speed) >= 0 then
+		gui.drawBox(132, 0, 162 + #tostring(memory.readbyte(ram_Player_X_Speed)) * 6, 7, text_back_colour, text_back_colour)
 		gui.pixelText(147, -1, string.format("%d", memory.readbyte(ram_Player_X_Speed)), text_colour, "clear", "fceux")
+		gui.pixelText(146 + #tostring(memory.readbyte(ram_Player_X_Speed)) * 6, -1, ".", text_colour, "clear", "fceux")
+		gui.pixelText(150 + #tostring(memory.readbyte(ram_Player_X_Speed)) * 6, -1, string.format("%02X", memory.readbyte(ram_Player_X_MoveForce)), text_colour, "clear", "fceux")
 	else
-		if memory.read_s8(ram_Player_X_Speed) > -10 then
-			gui.drawBox(132, 0, 173, 7, text_back_colour, text_back_colour)
-			gui.pixelText(157, -1, ".", text_colour, "clear", "fceux")
-			gui.pixelText(161, -1, string.format("%02X", (256 - memory.readbyte(ram_Player_X_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
-		else
-			gui.drawBox(132, 0, 179, 7, text_back_colour, text_back_colour)
-			gui.pixelText(163, -1, ".", text_colour, "clear", "fceux")
-			gui.pixelText(167, -1, string.format("%02X", (256 - memory.readbyte(ram_Player_X_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
-		end
+		gui.drawBox(132, 0, 161 + #tostring(memory.read_s8(ram_Player_X_Speed)) * 6, 7, text_back_colour, text_back_colour)
 		gui.drawLine(148, 3, 151, 3, text_colour)
 		gui.pixelText(152, -1, string.format("%d", memory.read_s8(ram_Player_X_Speed) * -1), text_colour, "clear", "fceux")
+		gui.pixelText(145 + #tostring(memory.read_s8(ram_Player_X_Speed)) * 6, -1, ".", text_colour, "clear", "fceux")
+		gui.pixelText(149 + #tostring(memory.read_s8(ram_Player_X_Speed)) * 6, -1, string.format("%02X", (256 - memory.readbyte(ram_Player_X_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
 	end
 	gui.pixelText(132, -1, "XS", text_colour, "clear", "fceux")
 	gui.pixelText(143, -1, ":", text_colour, "clear", "fceux")
-	if memory.read_s8(ram_Player_Y_Speed) > -1 then
-		if memory.readbyte(ram_Player_Y_Speed) < 10 then
-			gui.drawBox(132, 7, 168, 15, text_back_colour, text_back_colour)
-			gui.pixelText(152, 7, ".", text_colour, "clear", "fceux")
-			gui.pixelText(156, 7, string.format("%02X", memory.readbyte(ram_Player_Y_MoveForce)), text_colour, "clear", "fceux")
-		else
-			gui.drawBox(132, 7, 174, 15, text_back_colour, text_back_colour)
-			gui.pixelText(158, 7, ".", text_colour, "clear", "fceux")
-			gui.pixelText(162, 7, string.format("%02X", memory.readbyte(ram_Player_Y_MoveForce)), text_colour, "clear", "fceux")
-		end
+	if memory.read_s8(ram_Player_Y_Speed) >= 0 then
+		gui.drawBox(132, 7, 162 + #tostring(memory.readbyte(ram_Player_Y_Speed)) * 6, 15, text_back_colour, text_back_colour)
 		gui.pixelText(147, 7, string.format("%d", memory.readbyte(ram_Player_Y_Speed)), text_colour, "clear", "fceux")
+		gui.pixelText(146 + #tostring(memory.readbyte(ram_Player_Y_Speed)) * 6, 7, ".", text_colour, "clear", "fceux")
+		gui.pixelText(150 + #tostring(memory.readbyte(ram_Player_Y_Speed)) * 6, 7, string.format("%02X", memory.readbyte(ram_Player_Y_MoveForce)), text_colour, "clear", "fceux")
 	else
-		if memory.read_s8(ram_Player_Y_Speed) > -10 then
-			gui.drawBox(132, 7, 173, 15, text_back_colour, text_back_colour)
-			gui.pixelText(157, 7, ".", text_colour, "clear", "fceux")
-			gui.pixelText(161, 7, string.format("%02X", (256 - memory.readbyte(ram_Player_Y_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
-		else
-			gui.drawBox(132, 7, 179, 15, text_back_colour, text_back_colour)
-			gui.pixelText(163, 7, ".", text_colour, "clear", "fceux")
-			gui.pixelText(167, 7, string.format("%02X", (256 - memory.readbyte(ram_Player_Y_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
-		end
+		gui.drawBox(132, 7, 161 + #tostring(memory.read_s8(ram_Player_Y_Speed)) * 6, 15, text_back_colour, text_back_colour)
 		gui.drawLine(148, 11, 151, 11, text_colour)
 		gui.pixelText(152, 7, string.format("%d", memory.read_s8(ram_Player_Y_Speed) * -1), text_colour, "clear", "fceux")
+		gui.pixelText(145 + #tostring(memory.read_s8(ram_Player_Y_Speed)) * 6, 7, ".", text_colour, "clear", "fceux")
+		gui.pixelText(149 + #tostring(memory.read_s8(ram_Player_Y_Speed)) * 6, 7, string.format("%02X", (256 - memory.readbyte(ram_Player_Y_MoveForce)) & 0xFF), text_colour, "clear", "fceux")
 	end
 	gui.pixelText(132, 7, "YS", text_colour, "clear", "fceux")
 	gui.pixelText(143, 7, ":", text_colour, "clear", "fceux")

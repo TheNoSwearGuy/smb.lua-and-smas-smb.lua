@@ -1,6 +1,6 @@
 ﻿--Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the
 --X subpixel string, and thank you to @silverslither for helping me with the framerule counter
---Note: unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
+--Note: Unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
 --• Start → Small → End
 --• Start → Small → Mushroom → End
 --• Start → Small → Mushroom → Fire → End
@@ -108,6 +108,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -165,12 +166,12 @@ function display_practice_information() --Code to display practice information
 			x = 21
 		end
 		
-		if emu.read(ram_PlayerStatus, emu.memType.nesMemory) == 0 then
-			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
+		if emu.read(ram_PlayerStatus, emu.memType.nesMemory) == 2 then
+			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
 		elseif emu.read(ram_PlayerStatus, emu.memType.nesMemory) == 1 then
 			framerule = math.floor((framecount_minus_lagcount - 60) / x + 1) % 10000
 		else
-			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
+			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
 		end
 	else
 		framerule = emu.read(ram_CurrentRule, emu.memType.nesMemory) * 1000
@@ -233,7 +234,6 @@ function display_practice_information() --Code to display practice information
 	end
 	if (emu.read(ram_OperMode, emu.memType.nesMemory) == 0 and emu.read(ram_FrameCounter, emu.memType.nesMemory) & 1 == 0)
 	or emu.read(ram_GameEngineSubroutine, emu.memType.nesMemory) == 7 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 			Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
@@ -243,18 +243,20 @@ function display_practice_information() --Code to display practice information
 	or (emu.read(ram_Player_State, emu.memType.nesMemory) == 3 and (emu.read(ram_GameEngineSubroutine, emu.memType.nesMemory) == 4
 	or emu.read(ram_GameEngineSubroutine, emu.memType.nesMemory) == 5 and emu.read(ram_SprObject_Y_Position, emu.memType.nesMemory) >= 0xA2))
 	or emu.read(ram_StarFlagTaskControl, emu.memType.nesMemory) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 			Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 4, 1 do
 			if emu.read(ram_Enemy_Flag + i, emu.memType.nesMemory, 1) > 0 and emu.read(ram_Enemy_ID + i, emu.memType.nesMemory) == 0x2D
 			and emu.read(ram_SprObject_X_Position + i + 1, emu.memType.nesMemory) ~= emu.read(ram_BowserOrigXPos, emu.memType.nesMemory)
 			and emu.read(ram_FrameCounter, emu.memType.nesMemory) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = emu.read(ram_FrameCounter, emu.memType.nesMemory)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 					Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 				end
 				BowserFrame = false
@@ -262,22 +264,11 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if emu.read(ram_GameEngineSubroutine, emu.memType.nesMemory) == 8 and emu.read(ram_Player_State, emu.memType.nesMemory) ~= 3
 	and emu.read(ram_JumpspringAnimCtrl, emu.memType.nesMemory) == 0
 	and emu.read(ram_A_B_Buttons, emu.memType.nesMemory) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = emu.read(ram_FrameCounter, emu.memType.nesMemory)
-			Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if emu.read(ram_JumpspringAnimCtrl, emu.memType.nesMemory) - 1 >= 1
-	and emu.read(ram_A_B_Buttons, emu.memType.nesMemory) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = emu.read(ram_FrameCounter, emu.memType.nesMemory)
 			Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
@@ -285,7 +276,25 @@ function display_practice_information() --Code to display practice information
 	else
 		FrameDisplay3 = -1
 	end
+	if emu.read(ram_JumpspringAnimCtrl, emu.memType.nesMemory) - 1 >= 1
+	and emu.read(ram_A_B_Buttons, emu.memType.nesMemory) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = emu.read(ram_FrameCounter, emu.memType.nesMemory)
+			Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
+		end
+	else
+		FrameDisplay4 = -1
+	end
 	PreviousA_B_Buttons = emu.read(ram_A_B_Buttons, emu.memType.nesMemory)
+	
+	if emu.read(ram_ScreenRoutineTask, emu.memType.nesMemory) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
+		Rule = framerule
+		ScreenEnterDisplay = string.sub(chars, emu.read(ram_IntervalTimerControl, emu.memType.nesMemory) + 1, emu.read(ram_IntervalTimerControl, emu.memType.nesMemory) + 1)
+	end
+	emu.drawString(0, 0, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour)
+	
 	emu.drawString(0, 16, string.format(" :%03d", Frame), text_colour, text_back_colour)
 	if emu.read(0x3F0D, emu.memType.nesPpuMemory) == 7 then
 		emu.drawString(0, 16, "F", 0x561D00, 0xFF000000)
@@ -336,14 +345,6 @@ function display_practice_information() --Code to display practice information
 	else
 		RemainderDisplay3 = -1
 	end
-	
-	if emu.read(ram_ScreenRoutineTask, emu.memType.nesMemory) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = emu.read(ram_FrameCounter, emu.memType.nesMemory)
-		Rule = framerule
-		ScreenEnterDisplay = string.sub(chars, emu.read(ram_IntervalTimerControl, emu.memType.nesMemory) + 1, emu.read(ram_IntervalTimerControl, emu.memType.nesMemory) + 1)
-	end
-	emu.drawString(0, 0, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour)
 end
 
 local function hitbox(x1, y1, x2, y2) --Function to draw the hitboxes
@@ -519,14 +520,7 @@ function display_information()
 		drawString(230, 0, string.format("FR:%d", emu.read(ram_IntervalTimerControl, emu.memType.nesMemory)), text_colour, text_back_colour)
 	end
 	
-	local DisplayBowserHP = false
-	for i = 0, 4, 1 do
-		if emu.read(ram_Enemy_ID + i, emu.memType.nesMemory) == 0x2D then
-			DisplayBowserHP = true
-			break
-		end
-	end
-	if DisplayBowserHP then --Only display Bowser HP when a Bowser has been loaded
+	if emu.read(ram_BowserHitPoints, emu.memType.nesMemory, 1) > 0 then --Only display Bowser HP when a Bowser is alive
 		drawString(236, 16, string.format("HP:%d", emu.read(ram_BowserHitPoints, emu.memType.nesMemory)), text_colour, text_back_colour)
 	end
 	
@@ -538,12 +532,12 @@ function display_information()
 	--How this essentially works:
 	--• If X Speed is positive, display the normal X SubSpeed value. Otherwise, display the two's complement of the X SubSpeed value.
 	--• If Y Speed is positive, display the normal Y SubSpeed value. Otherwise, display the two's complement of the Y SubSpeed value.
-	if emu.read(ram_Player_X_Speed, emu.memType.nesMemory, 1) > -1 then
+	if emu.read(ram_Player_X_Speed, emu.memType.nesMemory, 1) >= 0 then
 		drawString(133, 0, string.format("XS:%d.%02X", emu.read(ram_Player_X_Speed, emu.memType.nesMemory), emu.read(ram_Player_X_MoveForce, emu.memType.nesMemory)), text_colour, text_back_colour)
 	else
 		drawString(133, 0, string.format("XS:%d.%02X", emu.read(ram_Player_X_Speed, emu.memType.nesMemory, 1), (256 - emu.read(ram_Player_X_MoveForce, emu.memType.nesMemory)) & 0xFF), text_colour, text_back_colour)
 	end
-	if emu.read(ram_Player_Y_Speed, emu.memType.nesMemory, 1) > -1 then
+	if emu.read(ram_Player_Y_Speed, emu.memType.nesMemory, 1) >= 0 then
 		drawString(133, 8, string.format("YS:%d.%02X", emu.read(ram_Player_Y_Speed, emu.memType.nesMemory), emu.read(ram_Player_Y_MoveForce, emu.memType.nesMemory)), text_colour, text_back_colour)
 	else
 		drawString(133, 8, string.format("YS:%d.%02X", emu.read(ram_Player_Y_Speed, emu.memType.nesMemory, 1), (256 - emu.read(ram_Player_Y_MoveForce, emu.memType.nesMemory)) & 0xFF), text_colour, text_back_colour)
