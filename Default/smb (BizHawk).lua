@@ -1,6 +1,6 @@
 --Thank you to @simplistic6502 for helping me fix the Frame counter display and for helping me with the
 --X subpixel string, and thank you to @silverslither for helping me with the framerule counter
---Note: unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
+--Note: Unless you're using Kaname for SMB1 (NTSC or PAL), SMB2J, or ANNSMB, the framerule counter only works with the following routes:
 --• Start → Small → End
 --• Start → Small → Mushroom → End
 --• Start → Small → Mushroom → Fire → End
@@ -101,6 +101,7 @@ Frame                 = 0
 FrameDisplay          = -1
 FrameDisplay2         = -1
 FrameDisplay3         = -1
+FrameDisplay4         = -1
 PrevFXPagePX          = 0
 PrevFXPX              = 0
 PrevFXSubPX           = 0
@@ -147,12 +148,12 @@ function display_practice_information() --Code to display practice information
 			x = 21
 		end
 		
-		if memory.readbyte(ram_PlayerStatus) == 0 then
-			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
+		if memory.readbyte(ram_PlayerStatus) == 2 then
+			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
 		elseif memory.readbyte(ram_PlayerStatus) == 1 then
 			framerule = math.floor((framecount_minus_lagcount - 60) / x + 1) % 10000
 		else
-			framerule = math.floor((framecount_minus_lagcount - 123) / x + 1) % 10000
+			framerule = math.floor((framecount_minus_lagcount - 1) / x + 1) % 10000
 		end
 	else
 		framerule = memory.readbyte(ram_CurrentRule) * 1000
@@ -214,7 +215,6 @@ function display_practice_information() --Code to display practice information
 	end
 	if (memory.readbyte(ram_OperMode) == 0 and memory.readbyte(ram_FrameCounter) & 1 == 0)
 	or memory.readbyte(ram_GameEngineSubroutine) == 7 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
@@ -224,18 +224,20 @@ function display_practice_information() --Code to display practice information
 	or (memory.readbyte(ram_Player_State) == 3 and (memory.readbyte(ram_GameEngineSubroutine) == 4
 	or memory.readbyte(ram_GameEngineSubroutine) == 5 and memory.readbyte(ram_SprObject_Y_Position) >= 0xA2))
 	or memory.readbyte(ram_StarFlagTaskControl) == 2 then
-		BowserFrame = false
 		if FrameDisplay == -1 then
 			FrameDisplay = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
 		end
-	elseif BowserFrame then
+	else
+		FrameDisplay = -1
+	end
+	if BowserFrame then
 		for i = 0, 4, 1 do
 			if memory.read_s8(ram_Enemy_Flag + i) > 0 and memory.readbyte(ram_Enemy_ID + i) == 0x2D
 			and memory.readbyte(ram_SprObject_X_Position + i + 1) ~= memory.readbyte(ram_BowserOrigXPos)
 			and memory.readbyte(ram_FrameCounter) & 3 == 0 then
-				if FrameDisplay == -1 then
-					FrameDisplay = memory.readbyte(ram_FrameCounter)
+				if FrameDisplay2 == -1 then
+					FrameDisplay2 = memory.readbyte(ram_FrameCounter)
 					Frame = memory.readbyte(ram_FrameCounter)
 				end
 				BowserFrame = false
@@ -243,22 +245,11 @@ function display_practice_information() --Code to display practice information
 			end
 		end
 	else
-		FrameDisplay = -1
+		FrameDisplay2 = -1
 	end
 	if memory.readbyte(ram_GameEngineSubroutine) == 8 and memory.readbyte(ram_Player_State) ~= 3
 	and memory.readbyte(ram_JumpspringAnimCtrl) == 0
 	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
-		if FrameDisplay2 == -1 then
-			FrameDisplay2 = memory.readbyte(ram_FrameCounter)
-			Frame = memory.readbyte(ram_FrameCounter)
-		end
-	else
-		FrameDisplay2 = -1
-	end
-	if memory.readbyte(ram_JumpspringAnimCtrl) - 1 >= 1
-	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
-		BowserFrame = false
 		if FrameDisplay3 == -1 then
 			FrameDisplay3 = memory.readbyte(ram_FrameCounter)
 			Frame = memory.readbyte(ram_FrameCounter)
@@ -266,7 +257,25 @@ function display_practice_information() --Code to display practice information
 	else
 		FrameDisplay3 = -1
 	end
+	if memory.readbyte(ram_JumpspringAnimCtrl) - 1 >= 1
+	and memory.readbyte(ram_A_B_Buttons) & 0x80 == 0x80 and PreviousA_B_Buttons & 0x80 == 0 then
+		if FrameDisplay4 == -1 then
+			FrameDisplay4 = memory.readbyte(ram_FrameCounter)
+			Frame = memory.readbyte(ram_FrameCounter)
+		end
+	else
+		FrameDisplay4 = -1
+	end
 	PreviousA_B_Buttons = memory.readbyte(ram_A_B_Buttons)
+	
+	if memory.readbyte(ram_ScreenRoutineTask) == 4 then
+		local chars = "0123456789ABCDEFGHIJK"
+		Frame = memory.readbyte(ram_FrameCounter)
+		Rule = framerule
+		ScreenEnterDisplay = string.sub(chars, memory.readbyte(ram_IntervalTimerControl) + 1, memory.readbyte(ram_IntervalTimerControl) + 1)
+	end
+	gui.pixelText(0, 0, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour, "fceux")
+	
 	gui.pixelText(0, 16, string.format(" :%03d", Frame), text_colour, text_back_colour, "fceux")
 	memory.usememorydomain("PALRAM")
 	if memory.readbyte(0xD) == 7 then
@@ -319,14 +328,6 @@ function display_practice_information() --Code to display practice information
 	else
 		RemainderDisplay3 = -1
 	end
-	
-	if memory.readbyte(ram_ScreenRoutineTask) == 4 then
-		local chars = "0123456789ABCDEFGHIJK"
-		Frame = memory.readbyte(ram_FrameCounter)
-		Rule = framerule
-		ScreenEnterDisplay = string.sub(chars, memory.readbyte(ram_IntervalTimerControl) + 1, memory.readbyte(ram_IntervalTimerControl) + 1)
-	end
-	gui.pixelText(0, 0, string.format("R:%04d-%s", Rule, ScreenEnterDisplay), text_colour, text_back_colour, "fceux")
 end
 
 local function hitbox(x1, y1, x2, y2) --Function to draw the hitboxes
@@ -452,14 +453,7 @@ function display_information()
 	end
 	
 	if toggle_display_bowser_hp then
-		local DisplayBowserHP = false
-		for i = 0, 4, 1 do
-			if memory.readbyte(ram_Enemy_ID + i) == 0x2D then
-				DisplayBowserHP = true
-				break
-			end
-		end
-		if DisplayBowserHP then --Only display Bowser HP when a Bowser has been loaded
+		if memory.read_s8(ram_BowserHitPoints) > 0 then --Only display Bowser HP when a Bowser is alive
 			gui.pixelText(183, y_counter, string.format("Bowser HP: %d", memory.readbyte(ram_BowserHitPoints)), text_colour, text_back_colour, "fceux")
 		end
 	end
@@ -481,11 +475,11 @@ function display_information()
 		--How this essentially works:
 		--• If X Speed is positive, display the normal X SubSpeed value. Otherwise, display the two's complement of the X SubSpeed value.
 		--• If Y Speed is positive, display the normal Y SubSpeed value. Otherwise, display the two's complement of the Y SubSpeed value.
-		if memory.read_s8(ram_Player_X_Speed) > -1 and memory.read_s8(ram_Player_Y_Speed) > -1 then
+		if memory.read_s8(ram_Player_X_Speed) >= 0 and memory.read_s8(ram_Player_Y_Speed) >= 0 then
 			gui.pixelText(0, y_counter, string.format("Speed: (%d.%02X, %d.%02X)", memory.readbyte(ram_Player_X_Speed), memory.readbyte(ram_Player_X_MoveForce), memory.readbyte(ram_Player_Y_Speed), memory.readbyte(ram_Player_Y_MoveForce)), text_colour, text_back_colour, "fceux")
-		elseif memory.read_s8(ram_Player_X_Speed) > -1 and memory.read_s8(ram_Player_Y_Speed) < 0 then
+		elseif memory.read_s8(ram_Player_X_Speed) >= 0 and memory.read_s8(ram_Player_Y_Speed) < 0 then
 			gui.pixelText(0, y_counter, string.format("Speed: (%d.%02X, %d.%02X)", memory.readbyte(ram_Player_X_Speed), memory.readbyte(ram_Player_X_MoveForce), memory.read_s8(ram_Player_Y_Speed), (256 - memory.readbyte(ram_Player_Y_MoveForce)) & 0xFF), text_colour, text_back_colour, "fceux")
-		elseif memory.read_s8(ram_Player_X_Speed) < 0 and memory.read_s8(ram_Player_Y_Speed) > -1 then
+		elseif memory.read_s8(ram_Player_X_Speed) < 0 and memory.read_s8(ram_Player_Y_Speed) >= 0 then
 			gui.pixelText(0, y_counter, string.format("Speed: (%d.%02X, %d.%02X)", memory.read_s8(ram_Player_X_Speed), (256 - memory.readbyte(ram_Player_X_MoveForce)) & 0xFF, memory.readbyte(ram_Player_Y_Speed), memory.readbyte(ram_Player_Y_MoveForce)), text_colour, text_back_colour, "fceux")
 		else
 			gui.pixelText(0, y_counter, string.format("Speed: (%d.%02X, %d.%02X)", memory.read_s8(ram_Player_X_Speed), (256 - memory.readbyte(ram_Player_X_MoveForce)) & 0xFF, memory.read_s8(ram_Player_Y_Speed), (256 - memory.readbyte(ram_Player_Y_MoveForce)) & 0xFF), text_colour, text_back_colour, "fceux")
